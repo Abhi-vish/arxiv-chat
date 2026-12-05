@@ -29,7 +29,7 @@ v1 sends the **whole paper** to the model instead of using RAG. A typical paper 
 | Layer | Choice |
 |---|---|
 | Backend | Python, FastAPI, SSE streaming |
-| LLM | Gemini via the Google GenAI API |
+| LLM | Gemini via Google GenAI API or OpenAI |
 | Parsing | BeautifulSoup + markdownify (HTML), PyMuPDF4LLM (PDF) |
 | Storage | SQLite (single file) |
 | Frontend | Vite, React, TypeScript, Tailwind CSS |
@@ -66,14 +66,14 @@ arxiv-chat/
 
 ## Getting started
 
-**Requirements:** Python 3.15+, Node 20+, a [Gemini API key](https://aistudio.google.com/apikey).
+**Requirements:** Python 3.15+, Node 20+, and an API key for Gemini or OpenAI.
 
 ### Backend
 
 ```bash
 cd backend
 # install dependencies from pyproject.toml (uv sync, or pip install -e ".[dev]")
-copy .env.example .env      # then edit: GEMINI_API_KEY, ARXIV_USER_AGENT
+copy .env.example .env      # then edit: LLM_PROVIDER and its API key
 uv run uvicorn src.main:create_app --factory --reload
 ```
 
@@ -91,7 +91,8 @@ The dev server proxies `/api` to `localhost:8000`, so no CORS setup is needed in
 
 ### Docker
 
-Create `backend/.env` with your `GEMINI_API_KEY`, then run:
+Create `backend/.env` with the selected provider (`LLM_PROVIDER`) and its API
+key, then run:
 
 ```bash
 docker compose up --build
@@ -106,7 +107,7 @@ cd backend
 pytest -q
 ```
 
-Tests use saved fixtures and fakes. They never call arXiv or the Gemini API.
+Tests use saved fixtures and fakes. They never call arXiv or an LLM API.
 
 ## Configuration
 
@@ -114,8 +115,11 @@ Set in `backend/.env`:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `GEMINI_API_KEY` | required | |
-| `LLM_MODEL` | `gemini-2.5-flash` | Any Gemini model your key can use |
+| `LLM_PROVIDER` | `gemini` | `gemini` or `openai` |
+| `GEMINI_API_KEY` | required for Gemini | |
+| `LLM_MODEL` | `gemini-2.5-flash` | Gemini model |
+| `OPENAI_API_KEY` | required for OpenAI | |
+| `OPENAI_LLM_MODEL` | `gpt-4o-mini` | OpenAI model |
 | `ARXIV_USER_AGENT` | placeholder | arXiv asks API clients to identify themselves. Put a real contact. |
 | `DB_PATH` | `data/papers.db` | SQLite file, created on first run |
 | `MAX_PAPER_TOKENS` | `150000` | Papers above this fail at ingestion |
