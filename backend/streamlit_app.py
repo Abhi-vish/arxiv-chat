@@ -1,4 +1,4 @@
-"""Streamlit UI for end-to-end arXiv ingestion and Gemini Q&A testing."""
+"""Streamlit UI for end-to-end arXiv ingestion and LLM Q&A testing."""
 
 from __future__ import annotations
 
@@ -30,8 +30,12 @@ async def ingest(url: str, on_status: Callable[[str], None]) -> tuple[PaperDoc |
     s = get_settings()
     store = Store(s.db_path)
     async with ArxivClient(user_agent=s.arxiv_user_agent) as client:
-        llm = LLMClient(api_key=s.gemini_api_key.get_secret_value(),
-                        model=s.llm_model, timeout_s=s.llm_timeout_s)
+        llm = LLMClient(
+            api_key=s.provider_api_key,
+            model=s.provider_model,
+            provider=s.llm_provider,
+            timeout_s=s.llm_timeout_s,
+        )
         pipeline = IngestionPipeline(client, store, count_tokens=llm.count_tokens,
                                      max_tokens=s.max_paper_tokens)
         sub = await pipeline.submit(url)
@@ -65,8 +69,9 @@ def stream_answer(paper: PaperDoc, question: str, history: list[Turn]) -> Iterat
 
     async def start():
         llm = LLMClient(
-            api_key=s.gemini_api_key.get_secret_value(),
-            model=s.llm_model,
+            api_key=s.provider_api_key,
+            model=s.provider_model,
+            provider=s.llm_provider,
             max_tokens=s.llm_max_tokens,
             timeout_s=s.llm_timeout_s,
             max_retries=s.llm_retries,

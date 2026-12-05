@@ -57,6 +57,16 @@ async def ready_paper(http):
     return r.json()["cache_key"]
 
 
+def test_openai_settings_without_gemini_key():
+    settings = Settings(
+        llm_provider="openai",
+        openai_api_key="sk-test",
+        _env_file=None,
+    )
+    assert settings.provider_api_key == "sk-test"
+    assert settings.provider_model == "gpt-4o-mini"
+
+
 # papers
 
 @pytest.mark.asyncio

@@ -61,6 +61,44 @@ def test_text_block_cache_flag():
     assert text_block("a", cache=True)["cache_control"] == {"type": "ephemeral"}
 
 
+class FakeOpenAIStream:
+    def __init__(self, chunks):
+        self.chunks = chunks
+
+    def __aiter__(self):
+        async def generate():
+            for chunk in self.chunks:
+                yield chunk
+        return generate()
+
+
+class FakeOpenAICompletions:
+    def __init__(self, stream):
+        self.stream = stream
+        self.kwargs = None
+
+    async def create(self, **kwargs):
+        self.kwargs = kwargs
+        return self.stream
+
+
+def make_openai(stream):
+    completions = FakeOpenAICompletions(stream)
+    client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=completions,
+        ),
+        close=lambda: None,
+    )
+    llm = LLMClient(
+        model="gpt-4o-mini",
+        max_tokens=99,
+        provider="openai",
+        client=client,
+    )
+    return llm, completions
+
+
 @pytest.mark.asyncio
 async def test_stream_yields_and_passes_params(caplog):
     llm, models = make(FakeStream(["a", "b"]))
@@ -76,6 +114,47 @@ async def test_stream_yields_and_passes_params(caplog):
     assert config.system_instruction == "s"
     assert config.max_output_tokens == 99
     assert "cached=100" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_openai_stream_yields_and_passes_params(caplog):
+    usage = SimpleNamespace(
+        prompt_tokens=10,
+        completion_tokens=5,
+        prompt_tokens_details=SimpleNamespace(cached_tokens=2),
+    )
+    stream = FakeOpenAIStream([
+        SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    delta=SimpleNamespace(content="answer"),
+                    finish_reason="stop",
+                )
+            ],
+            usage=None,
+        ),
+        SimpleNamespace(choices=[], usage=usage),
+    ])
+    llm, completions = make_openai(stream)
+
+    with caplog.at_level(logging.INFO):
+        out = [c async for c in llm.stream(
+            system=[text_block("instructions")],
+            messages=[{"role": "user", "content": "question"}],
+        )]
+
+    assert out == ["answer"]
+    assert completions.kwargs == {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {"role": "system", "content": "instructions"},
+            {"role": "user", "content": "question"},
+        ],
+        "max_completion_tokens": 99,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    assert "in=10 out=5 cached=2" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -104,3 +183,9 @@ async def test_count_tokens():
     llm, models = make(FakeStream([]))
     assert await llm.count_tokens("hello") == 123
     assert models.count_kwargs == {"model": "m", "contents": "hello"}
+
+
+@pytest.mark.asyncio
+async def test_openai_count_tokens():
+    llm, _ = make_openai(FakeOpenAIStream([]))
+    assert await llm.count_tokens("hello") == 1
