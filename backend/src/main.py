@@ -45,15 +45,23 @@ def build_container(s: Settings) -> Container:
     store = Store(s.db_path)
     client = ArxivClient(user_agent=s.arxiv_user_agent)  # one client => one rate limiter
     llm = LLMClient(
-        api_key=s.gemini_api_key.get_secret_value(),
-        model=s.llm_model,
+        api_key=s.provider_api_key,
+        model=s.provider_model,
+        provider=s.llm_provider,
         max_tokens=s.llm_max_tokens,
         timeout_s=s.llm_timeout_s,
         max_retries=s.llm_retries,
     )
     pipeline = IngestionPipeline(client, store, count_tokens=llm.count_tokens, max_tokens=s.max_paper_tokens)
     strategy = FullContextStrategy(llm, max_history_turns=s.max_history_turns)
-    return Container(store, pipeline, strategy, close=client.aclose)
+
+    async def close_clients() -> None:
+        try:
+            await llm.close()
+        finally:
+            await client.aclose()
+
+    return Container(store, pipeline, strategy, close=close_clients)
 
 
 def get_container(request: Request) -> Container:

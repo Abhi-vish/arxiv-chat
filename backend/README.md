@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI backend for arXiv paper ingestion and Gemini-powered Q&A.
+FastAPI backend for arXiv paper ingestion and Gemini/OpenAI-powered Q&A.
 
 ## Setup
 
@@ -8,7 +8,7 @@ Requirements:
 
 - Python 3.15+
 - [uv](https://docs.astral.sh/uv/)
-- A [Gemini API key](https://aistudio.google.com/apikey)
+- An API key for the selected LLM provider (Gemini or OpenAI)
 
 From this directory:
 
@@ -17,7 +17,8 @@ uv sync
 Copy-Item .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `.env`, then start the API:
+Set `LLM_PROVIDER` to `gemini` or `openai` and provide the matching API key in
+`.env`, then start the API:
 
 ```powershell
 uv run uvicorn src.main:create_app --factory --reload --host 127.0.0.1 --port 8000
